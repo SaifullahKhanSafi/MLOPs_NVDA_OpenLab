@@ -107,6 +107,7 @@ def feature_table(bars):
         "range": np.log(frame["high"].astype(float)) - np.log(frame["low"].astype(float)),
         "intraday": np.log(close) - np.log(frame["open"].astype(float)),
         "volume_ratio": log_volume - log_volume.rolling(10).median(),
+        "log_volume": log_volume,
     })
     table["target_date"] = frame["date"].shift(-1)
     table["label"] = (close.shift(-1) > close).astype(float).where(table["target_date"].notna())

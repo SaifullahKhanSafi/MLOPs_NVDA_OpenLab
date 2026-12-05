@@ -1,4 +1,5 @@
 
+import json
 import hashlib
 import pickle
 import re
@@ -108,7 +109,7 @@ def fit_model(bars, store, incumbent=None, trigger=None, dvc_revision=None):
                        <= checks["incumbent"]["brier"] + INCUMBENT_MARGIN)
     checks["passed"] = bool(passes)
     candidate.fit(labeled[list(FEATURES)], labeled["label"])
-    reference = table.tail(250)[list(FEATURES)].to_dict(orient="list")
+    reference = table.tail(250)[[*FEATURES, "log_volume"]].to_dict(orient="list")
     artifact = pickle.dumps({"estimator": candidate, "reference": reference}, protocol=5)
     model_hash = sha256(artifact)
     snapshot = canonical(bars)
@@ -163,7 +164,14 @@ def load_model(root, manifest):
     artifact = (root / manifest["model_path"]).read_bytes()
     if sha256(artifact) != manifest["model_sha256"]:
         raise ValueError("Serving artifact checksum mismatch")
-    return Model(manifest, **pickle.loads(artifact))
+    contents = pickle.loads(artifact)
+    if "log_volume" not in contents["reference"]:
+        snapshot = root / manifest["dataset_path"]
+        bars = json.loads(snapshot.read_bytes())
+        if sha256(canonical(bars)) != manifest["data_sha256"]:
+            raise ValueError("Reference snapshot checksum mismatch")
+        contents["reference"]["log_volume"] = feature_table(bars).tail(250)["log_volume"].to_list()
+    return Model(manifest, **contents)
 
 
 def get_serving(store):
@@ -186,12 +194,16 @@ def activate(store, candidate, previous=None):
 
 def drift(model, table, matured):
     recent = table.tail(DRIFT_WINDOW)
+    monitored = [*FEATURES]
+    if model and "log_volume" in model.reference:
+        monitored.append("log_volume")
     details = {"window": DRIFT_WINDOW, "reference_rows": len(model.reference[FEATURES[0]]) if model else 0,
-               "minimum_ks": KS_MIN, "p_threshold": KS_ALPHA / len(FEATURES),
+               "minimum_ks": KS_MIN, "p_threshold": KS_ALPHA / len(monitored),
+               "distribution_checked": bool(model and len(recent) == DRIFT_WINDOW),
                "tests": {}, "signals": [], "matured_window": PERFORMANCE_WINDOW,
                "brier_increase_threshold": BRIER_INCREASE, "bias_limit": BIAS_LIMIT}
     if model and len(recent) == DRIFT_WINDOW:
-        for feature in FEATURES:
+        for feature in monitored:
             statistic, pvalue = ks_2samp(recent[feature], model.reference[feature], method="asymp")
             details["tests"][feature] = {"statistic": float(statistic), "p_value": float(pvalue)}
             if statistic >= KS_MIN and pvalue < details["p_threshold"]:

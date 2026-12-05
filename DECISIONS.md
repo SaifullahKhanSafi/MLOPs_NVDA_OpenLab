@@ -33,3 +33,11 @@ Both holdouts have 60 predictions. The second run passed with a 59-row incumbent
 - The first test pass caught NumPy scalar types in a synthetic fixture. The fixture now emits the built-in numeric types produced by JSON decoding.
 - The Windows sandbox could see the workspace dependency directories but could not read the installed package contents. Native verification used host access to the workspace install. CI installs its own dependencies inside the Docker image.
 - Local fixtures exercise authentication headers, exact retries, malformed data, snapshot mismatch, final outcome settlement and lifecycle transitions. The promotion and rejection branch test overrides gate margins only within that test while executing real fitting and MLflow logging. Published code retains the frozen margins above.
+
+## Drift review corrections
+
+Volume level is monitored as log(volume + 1) against the model's stored training reference, alongside the six prediction features. The Bonferroni denominator includes this seventh comparison. It is a monitoring input and does not change the classifier feature contract. Old verified artifacts recover this reference from their checksum-verified training snapshot.
+
+Malformed snapshots clear the current drift gauge, emit SKIPPED and abstain. All parseable dates in a rejected snapshot remain unsafe until covered by validated authoritative data. Outcome scores exclude unsafe endpoints. Short distribution windows emit INSUFFICIENT_DATA. Failed training jobs retain their trigger and retry with exponential delay capped at 300 seconds. Insufficient-label attempts wait for a changed safe snapshot.
+
+Verification passed 20 tests, including stationary reference data, an isolated volume outlier, sustained volume shift, minimum outcome counts, version-filtered bias, invalid-data separation, blocked retraining, transient failure recovery and durable retries.

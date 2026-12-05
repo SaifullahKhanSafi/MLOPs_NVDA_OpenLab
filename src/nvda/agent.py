@@ -232,6 +232,14 @@ class Agent:
         except (InvalidData, OverflowError) as error:
             reason = "INVALID_DATA"
             self.unsafe_dates.add(as_of)
+            if isinstance(bars, list):
+                for bar in bars:
+                    if isinstance(bar, dict):
+                        try:
+                            iso_date(bar.get("date"))
+                            self.unsafe_dates.add(bar["date"])
+                        except InvalidData:
+                            pass
             self.set("unsafe_dates", sorted(self.unsafe_dates))
             self.metrics.invalid.inc()
             self.trace(event, "VALIDATE", reason, {"error": str(error), "snapshot": archive})
@@ -252,10 +260,9 @@ class Agent:
                 if probability is None or not math.isfinite(probability) or not 0 <= probability <= 1:
                     probability, reason = None, "MODEL_UNAVAILABLE"
         detected = bool(details and details["signals"])
-        if details is not None:
-            self.metrics.drift.set(detected)
-            self.update(drift_detected=detected)
-        check = self.trace(event, "DRIFT_CHECK", "DETECTED" if detected else "CLEAR" if details else "SKIPPED",
+        self.metrics.drift.set(detected)
+        self.update(drift_detected=detected)
+        check = self.trace(event, "DRIFT_CHECK", "DETECTED" if detected else "CLEAR" if details and details["distribution_checked"] else "INSUFFICIENT_DATA" if details else "SKIPPED",
                            details or {"reason": reason})
         if details is not None:
             self.request_retrain(event, details["signals"], check)
@@ -363,7 +370,10 @@ class Agent:
         for record in accepted:
             payload = json.loads(record["payload"])
             transition = transitions.get(payload["as_of"])
-            if payload["status"] == "PREDICTED" and transition and transition[0] == payload["target_date"]:
+            if (payload["status"] == "PREDICTED" and transition
+                    and payload["as_of"] not in self.unsafe_dates
+                    and payload["target_date"] not in self.unsafe_dates
+                    and transition[0] == payload["target_date"]):
                 rows.append({"event_id": payload["event_id"], "target_date": transition[0],
                              "truth": transition[1], "p": payload["probability_up"],
                              "model_version": payload["model_version"]})
@@ -431,7 +441,8 @@ class Agent:
         except Exception as error:
             self.trace(event, "TRAIN", "FAILED", {**info, "error": type(error).__name__})
             self.metrics.retrains.labels("failed").inc()
-            self.store.attempt(row, None, True, 0)
+            delay = min(300, 5 * 2 ** min(row["attempts"], 6))
+            self.store.attempt(row, None, False, now().timestamp() + delay)
             return
         manifest = candidate.manifest
         evidence = {**info, "candidate": manifest}

@@ -131,6 +131,8 @@ def test_identity_mismatch_and_invalid_snapshot(dataset):
     agent = replay.agent()
     agent.initialize()
     try:
+        agent.metrics.drift.set(1)
+        agent.update(drift_detected=True)
         replay.snapshot["event_id"] = "wrong"
         agent.tick(replay.session)
         assert not replay.posts
@@ -143,6 +145,9 @@ def test_identity_mismatch_and_invalid_snapshot(dataset):
         assert (body["status"], body["reason_code"], body["direction"], body["probability_up"]) == (
             "ABSTAINED", "INVALID_DATA", None, None)
         assert body["data_sha256"] == bad_hash
+        assert body["drift_detected"] is False
+        assert agent.status["drift_detected"] is False
+        assert not agent.store.rows("retrain", agent.scope, pending=True)
         archived = list((agent.store.root / "snapshots").glob("*.json"))
         assert len(archived) == 2
         assert any(json.loads(path.read_text())["bars"][-1]["close"] is None for path in archived)
@@ -247,3 +252,25 @@ def test_replay_requires_private_configuration(monkeypatch):
         monkeypatch.delenv(key, raising=False)
     with pytest.raises(ValueError, match="Replay requires"):
         Settings.environment()
+
+
+def test_transient_training_failure_remains_retryable(dataset, monkeypatch):
+    replay = Replay(dataset)
+    agent = replay.agent()
+    agent.initialize()
+    try:
+        agent.history = dataset.bars[:350]
+        agent.request_retrain(replay.session["event_id"], ["log_volume"], "fixture-trigger")
+        row, = agent.store.rows("retrain", agent.scope, pending=True)
+        def fail(*args, **kwargs):
+            raise OSError("Temporary tracking failure")
+        monkeypatch.setattr("nvda.agent.fit_model", fail)
+        original = agent.model
+        agent.train_request(row)
+        stored = agent.store.row("retrain", agent.scope, row["id"])
+        assert stored["terminal"] == 0
+        assert stored["attempts"] == 1
+        assert stored["retry_at"] > now().timestamp()
+        assert agent.model is original
+    finally:
+        agent.shutdown()
