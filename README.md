@@ -175,3 +175,15 @@ curl --fail http://127.0.0.1:8000/ready
 The deployment script pulls the images and starts Compose without building the app. Named volumes store runtime evidence and monitoring state on the Droplet. The server continues operating while the laptop is off.
 
 Public HTTPS access requires the Droplet IP and a chosen hostname, followed by a reverse proxy to 127.0.0.1:8000. Keep monitoring ports bound to loopback and use SSH tunnels for inspection. Set PUBLIC_APP_URL after the hostname is reachable. At instructor replay, set the provided connection configuration and recreate the app. Updates require a new verified image tag and matching repository revision.
+
+## Render native Python build
+
+For the Render Python web service, use this build command:
+
+```sh
+pip install -r requirements.txt dvc==3.63.0 pathspec==0.12.1 && python -m dvc pull data/nvda.csv.dvc
+```
+
+The tracked DVC configuration sets core.site_cache_dir to runtime/dvc-site-cache inside the project. This avoids Render's read-only /var/tmp/dvc during the build. The site cache is ignored by Git and is separate from both the packaged DVC remote and runtime model/evidence storage. Remove an obsolete DVC_SITE_CACHE_DIR environment override if it points to an unwritable location.
+
+Use PYTHONPATH=src, APP_BIND_HOST=0.0.0.0, PORT=8000 and DATASET_PATH=data/nvda.csv, with start command `python -m nvda.app`. For durable operation, attach a paid persistent disk at /var/data and set EVIDENCE_PATH=/var/data. The build site cache stays in the writable checkout because runtime disks are unavailable during builds.

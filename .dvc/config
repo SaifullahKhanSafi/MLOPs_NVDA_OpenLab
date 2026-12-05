@@ -1,5 +1,6 @@
 [core]
     analytics = false
     remote = packaged
+    site_cache_dir = runtime/dvc-site-cache
 ['remote "packaged"']
     url = ../dvc-cache
