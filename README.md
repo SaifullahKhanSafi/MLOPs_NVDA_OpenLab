@@ -3,6 +3,23 @@
 
 This Open Lab service estimates the probability that NVDA's next trading-session close exceeds the last completed close. The instructor's original requirements and API examples are in [SPECIFICATION.md](SPECIFICATION.md). Engineering choices and validation evidence are in [DECISIONS.md](DECISIONS.md) and [evidence/](evidence/).
 
+## Live deployment
+
+The API for roll number `22i-1334` is hosted on Render.
+
+| Endpoint | Link |
+|---|---|
+| API overview | [Open service](https://nvda-i221334.onrender.com/) |
+| Process health | [Health](https://nvda-i221334.onrender.com/health) |
+| Model readiness | [Readiness](https://nvda-i221334.onrender.com/ready) |
+| Agent state | [Agent status](https://nvda-i221334.onrender.com/agent/status) |
+| Latest attempted prediction | [Latest prediction](https://nvda-i221334.onrender.com/prediction/latest) |
+| Prometheus metrics | [Metrics](https://nvda-i221334.onrender.com/metrics) |
+
+On December 5, 2026, health, readiness and agent status returned HTTP 200, with the model ready and the agent in offline mode. The latest prediction endpoint returns 404 until the first prediction attempt. Instructor replay credentials and hosted monitoring/Slack alert integration remain pending. The API overview appears after the deployment includes commit `cae5df4`.
+
+Set `PUBLIC_APP_URL=https://nvda-i221334.onrender.com` in the Render service environment to advertise this address in the API metadata.
+
 ## Start and check locally
 
 Install Docker with Compose v2 and Python 3.12. From the repository root:
