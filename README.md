@@ -71,3 +71,68 @@ GitHub Actions restores DVC data, runs the tests, builds the image, and smoke-te
 ## Limits
 
 The supplied source is a multi-stock dataset. Its extracted NVDA history ends on February 7, 2018. Confirm its date range and adjustment basis against the instructor's intended file before replay. Historical holdout scores and replay coverage depend on the supplied data, subsequent market behavior and upstream availability. Probabilities can be wrong, especially after regime changes. The result is for simulated research and offers no guarantee of returns.
+
+
+## Guided setup on Windows
+
+### Create the Slack destination
+
+1. Sign in to Slack. Use the course workspace if one was provided. Otherwise create a workspace for the activity.
+2. Create a channel named `nvda-22i-1334-alerts`.
+3. Use the workspace invitation menu to invite `hammad.majeed@nu.edu.pk` and `abdullahbin.zahid@isb.nu.edu.pk`, then add them to the alerts channel. Pending invitations require acceptance by their recipients.
+4. Open [Slack app management](https://api.slack.com/apps), create a new app and select that workspace. Name it `NVDA OpenLab Alerts`.
+5. Open Incoming Webhooks, enable them, select Add New Webhook to Workspace, choose the alerts channel and authorize it. Workspace policy may require administrator approval.
+6. Copy the webhook URL directly into `SLACK_WEBHOOK_URL` in the private `.env`. Set `ROLL_NO=22i-1334` and a private Grafana admin password there. Keep `DATA_MODE=offline` for ordinary development. The webhook is a secret. [Slack webhook instructions](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/), [workspace invitations](https://slack.com/help/articles/201330256-Invite-new-members-to-your-workspace).
+
+Start Docker Desktop, then run from the repository root:
+
+```powershell
+docker compose up --build -d --wait
+docker compose ps
+curl.exe --fail http://localhost:8000/ready
+docker compose exec alertmanager /bin/amtool check-config /etc/alertmanager/config/slack.yml
+```
+
+For the rubric's real data-quality alert demonstration, stop this standard stack with `docker compose down` and stop any standalone Python API using port 8000. Run:
+
+```powershell
+powershell -NoProfile -File scripts/Test-SlackAlert.ps1
+```
+
+The script starts a separate persistent fixture stack, releases an invalid observation and checks that Prometheus routes NVDADataQuality to Alertmanager. Verify the message in Slack and retain a redacted screenshot with alert name and time. This last visual check establishes actual channel delivery. The fixture stays running for inspection. Afterwards run `docker compose -p nvda-fixture down`, then start the standard offline stack again with `docker compose up -d --wait`.
+
+### Deploy the activity
+
+Local Docker Compose meets the activity's deployment contract. Keep the computer and Docker running during replay. Public hosting can provide continuous availability and remote inspection.
+
+For a hosted deployment, provision an Ubuntu Linux VM with Docker and Compose, persistent disk and SSH access. A DigitalOcean Docker Marketplace Droplet is one option. A starting estimate is 2 vCPUs and 4 GB RAM. Provisioning incurs the provider's displayed charges. [DigitalOcean Docker image](https://docs.digitalocean.com/products/marketplace/catalog/docker/).
+
+Connect with SSH, then run on the VM:
+
+```sh
+git clone https://github.com/SaifullahKhanSafi/MLOPs_NVDA_OpenLab.git
+cd MLOPs_NVDA_OpenLab
+python3 -m venv .venv
+.venv/bin/pip install dvc==3.63.0 pathspec==0.12.1
+.venv/bin/dvc pull data/nvda.csv.dvc
+cp .env.example .env
+nano .env
+```
+
+If Python venv support is absent, install `python3-venv` using Ubuntu's package manager. Set the roll number, Slack webhook and Grafana password in the VM's private `.env`, then run:
+
+```sh
+docker compose up --build -d --wait
+docker compose run --rm --no-deps app python -m pytest -q
+curl --fail http://localhost:8000/ready
+```
+
+The supplied ports bind to loopback. From your Windows terminal, open SSH tunnels, replacing VM_IP with the VM's address:
+
+```powershell
+ssh -L 8000:127.0.0.1:8000 -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093:127.0.0.1:9093 root@VM_IP
+```
+
+Open localhost:8000/ready and localhost:3000 on your Windows browser while the tunnel is connected. A public browser URL additionally needs a domain and HTTPS reverse proxy pointing to the VM's loopback app port. Configure that once the VM and domain are chosen.
+
+At the later replay session, set DATA_MODE=replay and the exact instructor-provided MARKET_API_URL, MARKET_API_TOKEN and SESSION_ID on the deployed machine, then recreate the app with `docker compose up -d --force-recreate app`. Outbound polling starts automatically. Preserve named volumes and export runtime evidence after replay.
