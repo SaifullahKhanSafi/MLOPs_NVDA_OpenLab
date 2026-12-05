@@ -21,7 +21,8 @@ def create_app(agent):
 
     @app.get("/health")
     def health():
-        return jsonify(status="ok", roll_no=agent.settings.roll)
+        return jsonify(status="ok", roll_no=agent.settings.roll,
+                       public_app_url=agent.settings.public_url or None)
 
     @app.get("/ready")
     def ready():
@@ -40,7 +41,8 @@ def create_app(agent):
 
     @app.get("/agent/status")
     def status():
-        return jsonify(roll_no=agent.settings.roll, model_version=agent.version, **agent.status)
+        return jsonify(roll_no=agent.settings.roll, model_version=agent.version,
+                       public_app_url=agent.settings.public_url or None, **agent.status)
 
     @app.get("/metrics")
     def metrics():

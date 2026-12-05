@@ -6,6 +6,7 @@ services:
     restart: unless-stopped
     environment:
       ROLL_NO: ${ROLL_NO:-}
+      PUBLIC_APP_URL: ${PUBLIC_APP_URL:-}
       DATA_MODE: ${DATA_MODE:-offline}
       DATASET_PATH: ${DATASET_PATH:-/data/nvda.csv}
       MARKET_API_URL: ${MARKET_API_URL:-}

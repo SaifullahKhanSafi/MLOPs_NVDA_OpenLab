@@ -110,7 +110,7 @@ def test_restart_exact_payload_and_delayed_final_label(dataset):
         assert payload["trained_through"] <= payload["as_of"]
         assert payload["data_sha256"] == sha256(canonical(replay.snapshot["bars"]))
         assert payload["model_sha256"] == agent.model.manifest["model_sha256"]
-        assert app.get("/health").json == {"status": "ok", "roll_no": "00072"}
+        assert app.get("/health").json == {"status": "ok", "roll_no": "00072", "public_app_url": None}
         assert app.get("/ready").status_code == 200
         assert app.get("/agent/status").json["last_receipt_id"]
         assert b'nvda_predictions_total{status="PREDICTED"} 1.0' in app.get("/metrics").data
@@ -305,3 +305,19 @@ def test_market_uses_server_clock_for_deadline_budget(dataset):
         assert abs((market.server_now() - server_time).total_seconds()) < 2
     finally:
         market.close()
+
+
+def test_public_app_url_configuration_and_discovery(dataset, monkeypatch):
+    from nvda.config import Settings
+
+    monkeypatch.setenv("DATA_MODE", "offline")
+    monkeypatch.setenv("PUBLIC_APP_URL", "https://nvda.example.org/")
+    assert Settings.environment().public_url == "https://nvda.example.org"
+    agent = Agent(replace(dataset.settings, mode="offline", public_url="https://nvda.example.org"))
+    client = create_app(agent).test_client()
+    for endpoint in ("/health", "/agent/status"):
+        assert client.get(endpoint).json["public_app_url"] == "https://nvda.example.org"
+    for unsafe in ("https://user:secret@example.org", "https://example.org?token=secret", "file:///data"):
+        monkeypatch.setenv("PUBLIC_APP_URL", unsafe)
+        with pytest.raises(ValueError, match="PUBLIC_APP_URL"):
+            Settings.environment()

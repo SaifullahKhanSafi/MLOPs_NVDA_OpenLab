@@ -16,6 +16,7 @@ class Settings:
     limit: int
     dataset: Path
     evidence: Path
+    public_url: str = ""
 
     @classmethod
     def environment(cls):
@@ -26,7 +27,13 @@ class Settings:
             env.get("MARKET_API_TOKEN", ""), float(env.get("POLL_SECONDS", "5")),
             int(env.get("BARS_LIMIT", "750")), Path(env.get("DATASET_PATH", "data/nvda.csv")),
             Path(env.get("EVIDENCE_PATH", "runtime")),
+            env.get("PUBLIC_APP_URL", "").strip().rstrip("/"),
         )
+        if settings.public_url:
+            public = urlsplit(settings.public_url)
+            if (public.scheme not in ("http", "https") or not public.hostname
+                    or public.username or public.password or public.query or public.fragment):
+                raise ValueError("PUBLIC_APP_URL must be an HTTP(S) URL without credentials, query or fragment")
         if settings.mode not in ("offline", "replay"):
             raise ValueError("DATA_MODE must be offline or replay")
         if not 0.1 <= settings.poll <= 3600 or not 1 <= settings.limit <= 1500:

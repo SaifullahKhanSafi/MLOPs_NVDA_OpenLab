@@ -136,3 +136,7 @@ ssh -L 8000:127.0.0.1:8000 -L 3000:127.0.0.1:3000 -L 9090:127.0.0.1:9090 -L 9093
 Open localhost:8000/ready and localhost:3000 on your Windows browser while the tunnel is connected. A public browser URL additionally needs a domain and HTTPS reverse proxy pointing to the VM's loopback app port. Configure that once the VM and domain are chosen.
 
 At the later replay session, set DATA_MODE=replay and the exact instructor-provided MARKET_API_URL, MARKET_API_TOKEN and SESSION_ID on the deployed machine, then recreate the app with `docker compose up -d --force-recreate app`. Outbound polling starts automatically. Preserve named volumes and export runtime evidence after replay.
+
+## Public application address
+
+Set the optional `PUBLIC_APP_URL` in private `.env` after deployment, for example `PUBLIC_APP_URL=https://nvda.example.org`. Compose passes it to the app. Recreate the service with `docker compose up -d --force-recreate app`. The `public_app_url` field appears in `/health` and `/agent/status`, or is null when unset. This is address metadata for instructor inspection. DNS, HTTPS and hosting must be configured for that address to become reachable. The existing `MARKET_API_URL` remains the instructor's market API connection setting. Use the deployed app address in any instructor registration form that requests it.
