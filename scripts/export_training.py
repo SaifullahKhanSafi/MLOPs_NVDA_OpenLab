@@ -39,6 +39,17 @@ def export_training(source, output):
         })
     atomic_json(output / "training_runs.json", manifests)
     atomic_json(output / "model_manifest.json", model.manifest)
+    pointer = store.get("serving", {})
+    lineage = {}
+    for role, manifest in pointer.items():
+        if manifest:
+            lineage[role] = {key: manifest[key] for key in (
+                "model_version", "model_sha256", "model_path", "mlflow_run_id", "trained_through")}
+    atomic_json(output / "promotion.json", {
+        "serving": model.manifest["model_version"],
+        "gate_passed": model.manifest["gate"]["passed"],
+        "persisted_lineage": lineage,
+    })
 
 
 if __name__ == "__main__":
