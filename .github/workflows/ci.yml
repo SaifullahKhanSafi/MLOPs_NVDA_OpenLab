@@ -28,6 +28,7 @@ jobs:
           curl --fail --retry 12 --retry-all-errors --retry-delay 2 http://localhost:3000/api/health
           curl --fail --user admin:admin http://localhost:3000/api/dashboards/uid/nvda-operations >/dev/null
           docker compose exec -T prometheus promtool check config /etc/prometheus/config/prometheus.yml
+          docker compose exec -T alertmanager /bin/amtool check-config /etc/alertmanager/config/slack.yml /etc/alertmanager/config/disabled.yml
       - name: Compose diagnostics
         if: always()
         run: |

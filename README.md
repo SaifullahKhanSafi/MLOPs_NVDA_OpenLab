@@ -41,7 +41,12 @@ Export runtime evidence from the volume after a run. For example, create a local
 
 ## Slack delivery
 
-Set `SLACK_WEBHOOK_URL` privately to an approved incoming webhook, then recreate Alertmanager with `docker compose up -d --force-recreate alertmanager`. Let Prometheus scrape at least once before driving the app with a local replay fixture that releases a malformed snapshot or an actionable shift. In Prometheus and Alertmanager, verify that the relevant rule fires. In Slack, capture the received message, redacting workspace identifiers or private information as appropriate. Save delivery evidence with the submission. Offline development without the webhook uses an Alertmanager receiver for viewing alerts locally.
+The lab requires a real Prometheus data-quality or drift alert delivered through Alertmanager to Slack. It also requires redacted delivery evidence. The supplied rules are `NVDADataQuality` and `NVDAModelDrift`. Prometheus sends firing alerts to the Compose Alertmanager service.
+
+1. Use the instructor-approved Slack destination or your own test workspace. In the Slack app settings, enable **Incoming Webhooks**, select **Add New Webhook to Workspace**, choose the intended channel, and authorize the webhook. Slack binds the webhook to the selected channel. [Slack incoming webhook setup](https://docs.slack.dev/messaging/sending-messages-using-incoming-webhooks/).
+2. Put the approved webhook URL in the ignored `.env` as `SLACK_WEBHOOK_URL`. The Compose startup script passes it to Alertmanager through `api_url_file`. If the stack is already running, recreate Alertmanager with `docker compose up -d --force-recreate alertmanager`. The local-only receiver is used when the URL is unset.
+3. Use the isolated fixture below to trigger `NVDADataQuality`. Let Prometheus scrape before releasing the invalid bar so the alert rule can observe the counter increase.
+4. Confirm that `NVDADataQuality` is firing at `http://localhost:9090/alerts`, reaches `http://localhost:9093/#/alerts`, and appears in the chosen Slack channel. Save a redacted Slack screenshot or message export with the alert name and time visible under `evidence/`. Keep the webhook URL and private workspace information out of the evidence.
 
 For an isolated Compose fixture run, set the following environment values for the demo shell and use a separate Compose project. Never point this fixture at an instructor session.
 
