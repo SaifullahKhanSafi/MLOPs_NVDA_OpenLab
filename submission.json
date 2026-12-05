@@ -1,6 +1,6 @@
 {
   "roll_no": "22i-1334",
-  "repo_url": null,
+  "repo_url": "https://github.com/SaifullahKhanSafi/MLOPs_NVDA_OpenLab",
   "plan_path": "PLAN.md",
   "compose_path": "compose.yaml",
   "test_command": "docker compose run --rm --no-deps app python -m pytest -q",
