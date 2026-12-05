@@ -9,3 +9,8 @@
 !data/nvda.csv.dvc
 **/__pycache__/
 **/*.pyc
+
+!dvc-cache/
+!dvc-cache/**
+!scripts/
+!scripts/package_dataset.py

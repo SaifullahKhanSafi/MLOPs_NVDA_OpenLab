@@ -187,3 +187,11 @@ pip install -r requirements.txt dvc==3.63.0 pathspec==0.12.1 && python -m dvc pu
 The tracked DVC configuration sets core.site_cache_dir to runtime/dvc-site-cache inside the project. This avoids Render's read-only /var/tmp/dvc during the build. The site cache is ignored by Git and is separate from both the packaged DVC remote and runtime model/evidence storage. Remove an obsolete DVC_SITE_CACHE_DIR environment override if it points to an unwritable location.
 
 Use PYTHONPATH=src, APP_BIND_HOST=0.0.0.0, PORT=8000 and DATASET_PATH=data/nvda.csv, with start command `python -m nvda.app`. For durable operation, attach a paid persistent disk at /var/data and set EVIDENCE_PATH=/var/data. The build site cache stays in the writable checkout because runtime disks are unavailable during builds.
+
+## Render Docker runtime
+
+For a Render service built from Dockerfile, use DATASET_PATH=/data/nvda.csv, EVIDENCE_PATH=/var/data, APP_BIND_HOST=0.0.0.0 and PORT=8000. Use the Dockerfile's default command. The image includes the exact CSV referenced by data/nvda.csv.dvc, extracted from the packaged DVC cache and verified during the build.
+
+The container entrypoint creates the configured evidence directory, assigns its directory ownership to UID/GID 10001 and then drops root privileges before starting the application. This supports root-owned mounted evidence directories. Existing evidence files must also belong to the application user.
+
+For persistence, attach the paid Render disk at /var/data on this service. Without the persistent mount, a directory inside the container can be written but runtime state is ephemeral. The image's permission preparation does not provision storage.
