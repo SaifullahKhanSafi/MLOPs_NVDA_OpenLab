@@ -140,3 +140,38 @@ At the later replay session, set DATA_MODE=replay and the exact instructor-provi
 ## Public application address
 
 Set the optional `PUBLIC_APP_URL` in private `.env` after deployment, for example `PUBLIC_APP_URL=https://nvda.example.org`. Compose passes it to the app. Recreate the service with `docker compose up -d --force-recreate app`. The `public_app_url` field appears in `/health` and `/agent/status`, or is null when unset. This is address metadata for instructor inspection. DNS, HTTPS and hosting must be configured for that address to become reachable. The existing `MARKET_API_URL` remains the instructor's market API connection setting. Use the deployed app address in any instructor registration form that requests it.
+
+## DigitalOcean deployment from GHCR
+
+Create a Docker Marketplace Droplet in your DigitalOcean account using the server size and price you approve. Once it exists, connect using `ssh root@DROPLET_IP`. The Docker Marketplace image includes Docker and Compose.
+
+On the Droplet, clone this repository and check out the full commit corresponding to a successful GitHub Actions image publication. Each image tag is `sha-` followed by the full 40-character commit SHA. The repository configurations and container image should use the same revision.
+
+```sh
+git clone https://github.com/SaifullahKhanSafi/MLOPs_NVDA_OpenLab.git
+cd MLOPs_NVDA_OpenLab
+git checkout YOUR_SUCCESSFUL_FULL_COMMIT_SHA
+python3 -m venv .venv
+.venv/bin/pip install dvc==3.63.0 pathspec==0.12.1
+.venv/bin/dvc pull data/nvda.csv.dvc
+cp .env.example .env
+chmod 600 .env
+nano .env
+```
+
+If needed, install `git` and `python3-venv` through Ubuntu's package manager. Configure ROLL_NO=22i-1334, DATA_MODE=offline, the Slack webhook, a Grafana password and the following app image reference in the server's private .env:
+
+```dotenv
+APP_IMAGE=ghcr.io/saifullahkhansafi/mlops_nvda_openlab:sha-YOUR_SUCCESSFUL_FULL_COMMIT_SHA
+```
+
+A public Git repository does not determine GHCR package visibility. If the image is private, authenticate on the Droplet with `docker login ghcr.io -u SaifullahKhanSafi` and enter a token with read:packages permission at the password prompt. Alternatively, explicitly configure the package as public in GitHub package settings.
+
+```sh
+sh scripts/deploy-registry.sh
+curl --fail http://127.0.0.1:8000/ready
+```
+
+The deployment script pulls the images and starts Compose without building the app. Named volumes store runtime evidence and monitoring state on the Droplet. The server continues operating while the laptop is off.
+
+Public HTTPS access requires the Droplet IP and a chosen hostname, followed by a reverse proxy to 127.0.0.1:8000. Keep monitoring ports bound to loopback and use SSH tunnels for inspection. Set PUBLIC_APP_URL after the hostname is reachable. At instructor replay, set the provided connection configuration and recreate the app. Updates require a new verified image tag and matching repository revision.

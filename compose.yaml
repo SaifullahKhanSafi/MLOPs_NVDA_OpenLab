@@ -1,7 +1,7 @@
 
 services:
   app:
-    image: nvda-openlab:local
+    image: ${APP_IMAGE:-nvda-openlab:local}
     build: .
     restart: unless-stopped
     environment:
