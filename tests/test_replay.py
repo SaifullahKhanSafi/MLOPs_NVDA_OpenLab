@@ -13,7 +13,7 @@ from nvda.app import create_app
 from nvda.data import canonical, sha256
 from nvda.market import Market
 from nvda.model import get_serving, load_model
-from nvda.store import now, utc
+from nvda.store import Store, now, utc
 
 
 class Replay:
@@ -225,6 +225,16 @@ def test_drift_automatically_trains_promotes_and_can_reject(dataset, monkeypatch
         assert get_serving(agent.store).manifest == previous.manifest
     finally:
         agent.shutdown()
+
+
+def test_latest_prediction_tracks_retry_attempt_order(tmp_path):
+    store = Store(tmp_path)
+    for event in ("older", "newer"):
+        store.enqueue("prediction", "session", event, {"event_id": event})
+        store.attempt(store.row("prediction", "session", event), None, False, 0)
+    assert store.row("prediction", "session")["id"] == "newer"
+    store.attempt(store.row("prediction", "session", "older"), None, False, 0)
+    assert Store(tmp_path).row("prediction", "session")["id"] == "older"
 
 
 def test_replay_requires_private_configuration(monkeypatch):

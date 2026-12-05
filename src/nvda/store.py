@@ -53,10 +53,13 @@ class Store:
                 CREATE TABLE IF NOT EXISTS outbox (
                     kind TEXT, scope TEXT, id TEXT, payload TEXT, receipt TEXT,
                     attempts INTEGER DEFAULT 0, terminal INTEGER DEFAULT 0, retry_at REAL DEFAULT 0,
+                    last_attempt REAL DEFAULT 0,
                     PRIMARY KEY (kind, scope, id)
                 );
                 CREATE TABLE IF NOT EXISTS state (name TEXT PRIMARY KEY, value TEXT NOT NULL);
             """)
+            if "last_attempt" not in {column["name"] for column in db.execute("PRAGMA table_info(outbox)")}:
+                db.execute("ALTER TABLE outbox ADD COLUMN last_attempt REAL DEFAULT 0")
 
     @contextmanager
     def connect(self):
@@ -88,7 +91,7 @@ class Store:
                 return db.execute("SELECT * FROM outbox WHERE kind=? AND scope=? AND id=?",
                                   (kind, scope, key)).fetchone()
             return db.execute("""SELECT * FROM outbox WHERE kind=? AND scope=? AND attempts>0
-                                 ORDER BY rowid DESC LIMIT 1""", (kind, scope)).fetchone()
+                                 ORDER BY last_attempt DESC, rowid DESC LIMIT 1""", (kind, scope)).fetchone()
 
     def rows(self, kind, scope, *, pending=False, accepted=False):
         clauses = {True: " AND terminal=0 AND receipt IS NULL AND retry_at<=?", False: ""}
@@ -101,9 +104,9 @@ class Store:
 
     def attempt(self, row, receipt, terminal, retry_at):
         with self.connect() as db:
-            db.execute("""UPDATE outbox SET attempts=attempts+1, receipt=?, terminal=?, retry_at=?
+            db.execute("""UPDATE outbox SET attempts=attempts+1, receipt=?, terminal=?, retry_at=?, last_attempt=?
                           WHERE kind=? AND scope=? AND id=?""",
-                       (json.dumps(receipt) if receipt else None, int(terminal), retry_at,
+                       (json.dumps(receipt) if receipt else None, int(terminal), retry_at, now().timestamp(),
                         row["kind"], row["scope"], row["id"]))
 
     def log(self, name, entry):

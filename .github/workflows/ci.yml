@@ -23,6 +23,11 @@ jobs:
           docker compose up -d --wait --wait-timeout 120
           curl --fail http://localhost:8000/ready
           curl --fail http://localhost:8000/metrics | grep nvda_predictions_total
+          curl --fail --retry 12 --retry-all-errors --retry-delay 2 http://localhost:9090/-/ready
+          curl --fail --retry 12 --retry-all-errors --retry-delay 2 http://localhost:9093/-/ready
+          curl --fail --retry 12 --retry-all-errors --retry-delay 2 http://localhost:3000/api/health
+          curl --fail --user admin:admin http://localhost:3000/api/dashboards/uid/nvda-operations >/dev/null
+          docker compose exec -T prometheus promtool check config /etc/prometheus/config/prometheus.yml
       - name: Compose diagnostics
         if: always()
         run: |

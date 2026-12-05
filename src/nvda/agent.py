@@ -312,6 +312,8 @@ class Agent:
                 self.metrics.predictions.labels(payload["status"]).inc()
                 self.update(last_action="SUBMIT", last_receipt_id=receipt["receipt_id"])
                 self.trace(payload["event_id"], "SUBMIT", "ACCEPTED", {"receipt_id": receipt["receipt_id"]})
+                if self.finished:
+                    self.mature()
             else:
                 self.metrics.failures.inc()
                 self.trace(payload["event_id"], "SUBMIT", error, {"http_status": status}, central=False)
@@ -409,18 +411,18 @@ class Agent:
     def train_request(self, row):
         request = json.loads(row["payload"])
         bars = self.training_history()
-        if not bars:
-            return
         revision = sha256(canonical(bars))
         previous = self.get(f"retrain_attempt:{row['id']}")
         if previous == revision:
             return
         info = {"trigger_evidence_id": request["trigger"], "data_version": revision,
-                "label_cutoff": bars[-1]["date"]}
+                "label_cutoff": bars[-1]["date"] if bars else None}
         event = request["event"]
         original = self.model
         self.trace(event, "TRAIN", "STARTED", info)
         try:
+            if not bars:
+                raise InsufficientData("No validated observations after the most recent gap")
             candidate = fit_model(bars, self.store, original, request["trigger"])
         except InsufficientData as error:
             self.trace(event, "TRAIN", "BLOCKED", {**info, "reason": str(error)})
