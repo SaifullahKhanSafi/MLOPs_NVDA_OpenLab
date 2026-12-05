@@ -1,0 +1,12 @@
+
+.env
+.deps/
+.venv/
+__pycache__/
+.pytest_cache/
+.dvc/cache/
+.dvc/tmp/
+.dvc/config.local
+runtime/
+data/nvda.csv
+*.pyc
