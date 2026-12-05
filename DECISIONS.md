@@ -65,3 +65,11 @@ The label-rate reference uses up to 250 labeled training rows and only matured a
 [SciPy documents KS as a comparison of continuous distributions from independent samples](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html). Rolling market features are dependent and volume may have ties, so significance thresholds are operational heuristics. Effect-size thresholds and minimum samples limit sensitivity to isolated outliers, but false alarms and missed subtle shifts remain possible. Sudden level discontinuities cannot establish a split or bad adjustment basis from OHLCV alone. The service preserves instructor-supplied values without a second price adjustment.
 
 A sustained shift can take multiple released sessions to fill the detection window. A relationship change that preserves input distributions requires matured labels for assessment. Scenario fixtures establish specified behavior and do not guarantee detection of every hidden market regime. Preprocessing remains fitted only on training partitions, following [scikit-learn's leakage guidance](https://scikit-learn.org/stable/common_pitfalls.html).
+
+## Final contract audit
+
+Added natural acceptance and rejection tests under unchanged quality criteria, using a predictable synthetic return regime and an adversarial holdout reversal. These complement the serving lifecycle branch tests. Snapshot and serving artifact hashes were checked from Git archive bytes.
+
+Prediction and evidence deadline budgets use the instructor HTTP Date header when present. Whole-second timestamps reserve an additional second. A missing or malformed header uses the host clock, so the deployment still requires a reasonably synchronized clock.
+
+The rubric checklist in evidence/rubric-review.md lists outstanding live evidence, challenge and submission dependencies. Public hosting is an additional student request; local Compose is permitted by the assignment.

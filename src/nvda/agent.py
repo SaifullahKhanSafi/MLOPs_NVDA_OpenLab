@@ -187,20 +187,20 @@ class Agent:
             raise ValueError("Invalid event metadata")
         self.update(state="OPEN", last_event_id=event)
         existing = self.store.row("prediction", self.scope, event)
-        if existing is None and now() < deadline:
+        if existing is None and self.market.server_now() < deadline:
             self.decide(session)
         row = self.store.row("prediction", self.scope, event)
         while row is not None and not row["receipt"] and not row["terminal"] and not self.stop.is_set():
-            remaining = (deadline - now()).total_seconds()
+            remaining = (deadline - self.market.server_now()).total_seconds()
             wait = max(0, row["retry_at"] - now().timestamp())
             if remaining <= wait or wait > min(1.0, self.settings.poll):
                 break
             if self.stop.wait(wait):
                 break
-            self.send(row, max(0.05, (deadline - now()).total_seconds()))
+            self.send(row, max(0.05, (deadline - self.market.server_now()).total_seconds()))
             row = self.store.row("prediction", self.scope, event)
         # Prior attempts may be receipts lost due to a timeout. Keep current submissions first.
-        if now() >= deadline or (row is not None and row["receipt"]):
+        if self.market.server_now() >= deadline or (row is not None and row["receipt"]):
             self.recover_receipts(exclude=event)
 
     def decide(self, session):
@@ -341,7 +341,7 @@ class Agent:
         while not self.stop.is_set():
             try:
                 self.flush_evidence()
-                if self.finished and self.evidence_deadline and now() < self.evidence_deadline:
+                if self.finished and self.evidence_deadline and self.market.server_now() < self.evidence_deadline:
                     self.recover_receipts(exclude=None)
             except Exception as error:
                 LOGGER.error("Evidence delivery error: %s", type(error).__name__)
@@ -351,7 +351,7 @@ class Agent:
         for row in self.store.rows("evidence", self.scope, pending=True)[:20]:
             if self.stop.is_set() or now().timestamp() < self.evidence_retry_at:
                 break
-            remaining = (self.evidence_deadline - now()).total_seconds() if self.evidence_deadline else 3
+            remaining = (self.evidence_deadline - self.market.server_now()).total_seconds() if self.evidence_deadline else 3
             if remaining <= 0:
                 break
             self.send(row, remaining)

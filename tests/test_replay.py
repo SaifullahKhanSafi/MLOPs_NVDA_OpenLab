@@ -292,3 +292,16 @@ def test_retraining_signal_episode_deduplication_and_recurrence(dataset):
         assert len(agent.store.rows("retrain", agent.scope)) == 3
     finally:
         agent.shutdown()
+
+
+def test_market_uses_server_clock_for_deadline_budget(dataset):
+    from email.utils import format_datetime
+    server_time = now() + timedelta(hours=2)
+    def handle(request):
+        return httpx.Response(200, json={}, headers={"Date": format_datetime(server_time)})
+    market = Market(dataset.settings, httpx.MockTransport(handle))
+    try:
+        market.get("session")
+        assert abs((market.server_now() - server_time).total_seconds()) < 2
+    finally:
+        market.close()

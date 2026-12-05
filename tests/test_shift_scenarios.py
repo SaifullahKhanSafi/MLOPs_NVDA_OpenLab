@@ -86,3 +86,24 @@ def test_stale_future_missing_and_legal_zero_volume(dataset):
     for bar in bars:
         bar["volume"] = 0
     assert validate(bars) == bars
+
+
+@pytest.mark.parametrize("reverse_holdout", [False, True])
+def test_frozen_quality_gate_on_predictable_and_reversed_regimes(dataset, tmp_path, reverse_holdout):
+    from nvda.model import fit_model
+    from nvda.store import Store
+
+    bars = []
+    close = 100.0
+    for index, original in enumerate(dataset.bars[:360]):
+        # Long directional runs make lagged returns predictive in the fit period.
+        sign = 1 if (index // 15) % 2 else -1
+        if reverse_holdout and index >= 299:
+            sign = 1 if index % 2 else -1
+        opening = close
+        close *= 1 + sign * 0.02
+        bars.append({**original, "open": opening, "close": close,
+                     "high": max(opening, close) * 1.001,
+                     "low": min(opening, close) * 0.999})
+    candidate = fit_model(bars, Store(tmp_path / "frozen-gate"))
+    assert candidate.manifest["gate"]["passed"] is (not reverse_holdout)
