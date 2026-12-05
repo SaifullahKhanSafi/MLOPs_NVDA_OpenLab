@@ -227,7 +227,9 @@ def test_drift_automatically_trains_promotes_and_can_reject(dataset, monkeypatch
         agent.shutdown()
 
 
-def test_latest_prediction_tracks_retry_attempt_order(tmp_path):
+def test_latest_prediction_tracks_retry_attempt_order(tmp_path, monkeypatch):
+    fixed_time = now()
+    monkeypatch.setattr("nvda.store.now", lambda: fixed_time)
     store = Store(tmp_path)
     for event in ("older", "newer"):
         store.enqueue("prediction", "session", event, {"event_id": event})

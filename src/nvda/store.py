@@ -104,9 +104,15 @@ class Store:
 
     def attempt(self, row, receipt, terminal, retry_at):
         with self.connect() as db:
-            db.execute("""UPDATE outbox SET attempts=attempts+1, receipt=?, terminal=?, retry_at=?, last_attempt=?
+            db.execute("""UPDATE outbox AS target
+                          SET attempts=attempts+1, receipt=?, terminal=?, retry_at=?,
+                              last_attempt=(
+                                  SELECT COALESCE(MAX(previous.last_attempt), 0) + 1
+                                  FROM outbox AS previous
+                                  WHERE previous.kind=target.kind AND previous.scope=target.scope
+                              )
                           WHERE kind=? AND scope=? AND id=?""",
-                       (json.dumps(receipt) if receipt else None, int(terminal), retry_at, now().timestamp(),
+                       (json.dumps(receipt) if receipt else None, int(terminal), retry_at,
                         row["kind"], row["scope"], row["id"]))
 
     def log(self, name, entry):
