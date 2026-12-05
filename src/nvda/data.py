@@ -28,6 +28,8 @@ def iso_date(value):
 
 
 def canonical(bars):
+    if not isinstance(bars, list):
+        raise InvalidData("CANONICAL_BARS_NOT_ARRAY")
     ordered = sorted(bars, key=lambda row: str(row.get("date", "")) if isinstance(row, dict) else "")
     return json.dumps(ordered, sort_keys=True, separators=(",", ":"),
                       ensure_ascii=False, allow_nan=False).encode("utf-8")
@@ -40,6 +42,8 @@ def sha256(content):
 def validate(bars, as_of=None):
     if not isinstance(bars, list) or not bars:
         raise InvalidData("EMPTY_OR_INVALID_BARS")
+    if as_of is not None and len(bars) > 1500:
+        raise InvalidData("SNAPSHOT_EXCEEDS_CONTRACT_LIMIT")
     previous = ""
     for row in bars:
         if not isinstance(row, dict) or not all(field in row for field in FIELDS):
@@ -92,16 +96,16 @@ def write_csv(path, bars):
 
 def feature_table(bars):
     frame = pd.DataFrame(bars)
-    close = frame["close"]
-    log_volume = np.log1p(frame["volume"])
+    close = frame["close"].astype(float)
+    log_volume = pd.Series([math.log(bar["volume"] + 1) for bar in bars])
     returns = np.log(close).diff()
     table = pd.DataFrame({
         "date": frame["date"],
         "return_1": returns,
         "return_5": np.log(close).diff(5),
         "volatility_10": returns.rolling(10).std(),
-        "range": np.log(frame["high"]) - np.log(frame["low"]),
-        "intraday": np.log(close) - np.log(frame["open"]),
+        "range": np.log(frame["high"].astype(float)) - np.log(frame["low"].astype(float)),
+        "intraday": np.log(close) - np.log(frame["open"].astype(float)),
         "volume_ratio": log_volume - log_volume.rolling(10).median(),
     })
     table["target_date"] = frame["date"].shift(-1)

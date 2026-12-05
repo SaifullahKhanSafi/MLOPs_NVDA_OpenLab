@@ -1,8 +1,9 @@
 
+import hashlib
+import pickle
+import re
 from dataclasses import dataclass
 from pathlib import Path
-import json
-import pickle
 
 import numpy as np
 from scipy.stats import ks_2samp
@@ -215,8 +216,7 @@ def read_pointer(path):
     pointer = Path(f"{path}.dvc")
     if not pointer.is_file():
         return None
-    import re
     match = re.search(r"(?m)^\s*(?:-\s*)?md5:\s*([0-9a-f]{32})\s*$", pointer.read_text())
-    if match and match[1] == __import__("hashlib").md5(Path(path).read_bytes()).hexdigest():
+    if match and match[1] == hashlib.md5(Path(path).read_bytes()).hexdigest():
         return f"dvc-md5:{match[1]}"
     return None
