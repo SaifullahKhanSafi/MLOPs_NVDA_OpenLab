@@ -1,0 +1,13 @@
+{
+  "roll_no": null,
+  "repo_url": null,
+  "plan_path": "PLAN.md",
+  "compose_path": "compose.yaml",
+  "test_command": "docker compose run --rm --no-deps app python -m pytest -q",
+  "train_command": "docker compose exec app python -m nvda.app train",
+  "evidence_path": "evidence/",
+  "prompt_log_path": "prompts.jsonl",
+  "model_manifest_path": "evidence/model_manifest.json",
+  "ci_workflow_path": ".github/workflows/ci.yml",
+  "challenge_path": "challenge.md"
+}

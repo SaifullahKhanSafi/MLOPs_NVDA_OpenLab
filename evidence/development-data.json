@@ -1,0 +1,21 @@
+{
+  "source": "all_stocks_5yr.csv",
+  "source_sha256": "6aea253cd19de60b568143991aaf1fa482456565c389205658d236e595e716cf",
+  "selection": "Name=NVDA",
+  "first_session": "2013-02-08",
+  "snapshots": [
+    {
+      "rows": 1199,
+      "last_session": "2017-11-09",
+      "dvc_commit": "9d9a1fd",
+      "sha256": "1fed1513523e3a5756a31f8e4d4dbae998f1367bf27d88f48933e89b3aa11b80"
+    },
+    {
+      "rows": 1259,
+      "last_session": "2018-02-07",
+      "dvc_commit": "7886982",
+      "sha256": "7d6111d0d9ec78b6b310038e1a65dd78ac76769dde5d3c96e46cdef531e17d48"
+    }
+  ],
+  "verification": "dvc pull restored both snapshots in a fresh local clone and Get-FileHash matched the originating CSV hashes"
+}

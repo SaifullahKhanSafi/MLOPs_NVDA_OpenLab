@@ -8,3 +8,9 @@
 6. Export evidence, document deployment, and complete the individualized challenge when issued.
 
 Critical dependencies are the student's repository and roll number, Slack test access, and later replay credentials. Never contact the instructor API during development. Confirm the supplied multi-stock extract matches the instructor's intended adjustment basis and date range before graded replay.
+
+## Plan updates
+
+- Versioned a 60-session prefix difference within the supplied NVDA history. Both data revisions restored in a fresh clone using the packaged local DVC remote.
+- Separated prediction polling, evidence delivery and candidate retraining so HTTP calls for one job do not hold up the others. Added a known-gap check after exercising unrepaired snapshots in a replay fixture.
+- Ran two MLflow training runs and a loopback HTTP smoke test. Captured the exact abstention and operational receipts in the repository. The submission identity, GitHub publication, approved Slack delivery and individualized challenge still depend on external inputs.
