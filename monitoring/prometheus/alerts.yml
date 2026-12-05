@@ -1,0 +1,16 @@
+
+groups:
+  - name: nvda
+    rules:
+      - alert: NVDADataQuality
+        expr: increase(nvda_data_validation_failures_total[5m]) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: At least one NVDA replay snapshot failed validation.
+      - alert: NVDAModelDrift
+        expr: nvda_drift_detected > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The NVDA agent detected feature or matured-outcome drift.

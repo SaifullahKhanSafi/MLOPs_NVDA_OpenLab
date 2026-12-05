@@ -1,0 +1,11 @@
+
+*
+!requirements.txt
+!src/
+!src/**
+!tests/
+!tests/**
+!data/
+!data/nvda.csv.dvc
+**/__pycache__/
+**/*.pyc

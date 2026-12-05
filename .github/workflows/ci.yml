@@ -1,0 +1,54 @@
+
+name: Verify and publish NVDA image
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Restore packaged DVC data
+        run: |
+          python -m pip install dvc==3.63.0 pathspec==0.12.1
+          dvc pull data/nvda.csv.dvc
+      - name: Build image, run tests and boot Compose
+        run: |
+          docker compose build app
+          docker compose run --rm --no-deps app python -m pytest -q
+          docker compose up -d --wait --wait-timeout 120
+          curl --fail http://localhost:8000/ready
+          curl --fail http://localhost:8000/metrics | grep nvda_predictions_total
+      - name: Compose diagnostics
+        if: always()
+        run: |
+          docker compose ps
+          docker compose logs --no-color
+          docker compose down
+  publish:
+    needs: verify
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compute image name
+        id: image
+        run: echo "path=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          context: .
+          push: true
+          tags: ${{ steps.image.outputs.path }}:sha-${{ github.sha }}
+          labels: org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
