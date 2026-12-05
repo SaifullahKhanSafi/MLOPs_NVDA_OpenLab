@@ -19,6 +19,22 @@ from nvda.store import Store
 def create_app(agent):
     app = Flask(__name__)
 
+    @app.get("/")
+    def overview():
+        return jsonify(
+            service="NVDA Market Intelligence",
+            roll_no=agent.settings.roll,
+            model_version=agent.version,
+            public_app_url=agent.settings.public_url or None,
+            endpoints={
+                "health": "/health",
+                "readiness": "/ready",
+                "latest_prediction": "/prediction/latest",
+                "agent_status": "/agent/status",
+                "metrics": "/metrics",
+            },
+        )
+
     @app.get("/health")
     def health():
         return jsonify(status="ok", roll_no=agent.settings.roll,
