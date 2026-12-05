@@ -41,3 +41,27 @@ Volume level is monitored as log(volume + 1) against the model's stored training
 Malformed snapshots clear the current drift gauge, emit SKIPPED and abstain. All parseable dates in a rejected snapshot remain unsafe until covered by validated authoritative data. Outcome scores exclude unsafe endpoints. Short distribution windows emit INSUFFICIENT_DATA. Failed training jobs retain their trigger and retry with exponential delay capped at 300 seconds. Insufficient-label attempts wait for a changed safe snapshot.
 
 Verification passed 20 tests, including stationary reference data, an isolated volume outlier, sustained volume shift, minimum outcome counts, version-filtered bias, invalid-data separation, blocked retraining, transient failure recovery and durable retries.
+
+## Research on market shifts and data failures
+
+The implementation distinguishes input distribution changes, target-rate changes and measured prediction degradation. The distinctions follow [Evidently's monitoring guide](https://www.evidentlyai.com/blog/machine-learning-monitoring-data-and-concept-drift) and [DataEval's drift definitions](https://dataeval.readthedocs.io/en/v0.69.0/concepts/Drift.html). A distribution shift alone does not establish a changed feature-to-label relationship. Prediction degradation can have several causes, so evidence records measured signals without assigning a definite market cause.
+
+| Situation | Operational response |
+|---|---|
+| Abrupt or gradual return, range, intraday, volatility or volume changes | Compare a 30-row feature window to the stored reference, record statistics and queue new actionable signals |
+| Recurring regime | Recheck every valid event, queue a returning signal after its previous episode clears |
+| UP/DOWN frequency shift | Compare the last 30 matured same-version outcomes with the training label rate, trigger at an absolute change of 0.25 |
+| Concept or calibration degradation | Measure matured Brier degradation and signed bias, retrain when fixed limits are crossed |
+| Missing fields, null/nonfinite/negative prices, OHLC contradictions, invalid dates, duplicates, unordered rows or invalid volume | Archive original response, skip drift, abstain INVALID_DATA, retain unsafe history until repaired |
+| Stale or future snapshot endpoint | Reject the as-of mismatch |
+| Repaired historical snapshot | Replace its covered history and recompute eligible matured outcomes |
+| Single valid extreme observation | Preserve the supplied value; distribution thresholds require a substantial window change |
+| Insufficient observations or labels | Record insufficient/blocked status and resume with safe data |
+| Transient training failure | Retain incumbent and retry with capped backoff |
+| Legitimate weekends/holidays and zero volume | Accept under the contract |
+
+The label-rate reference uses up to 250 labeled training rows and only matured accepted forecasts of the serving version enter its current comparison. This sample can be affected by prediction coverage, which is reported separately. Tests exercise label shift even when probabilities remain accurate.
+
+[SciPy documents KS as a comparison of continuous distributions from independent samples](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.ks_2samp.html). Rolling market features are dependent and volume may have ties, so significance thresholds are operational heuristics. Effect-size thresholds and minimum samples limit sensitivity to isolated outliers, but false alarms and missed subtle shifts remain possible. Sudden level discontinuities cannot establish a split or bad adjustment basis from OHLCV alone. The service preserves instructor-supplied values without a second price adjustment.
+
+A sustained shift can take multiple released sessions to fill the detection window. A relationship change that preserves input distributions requires matured labels for assessment. Scenario fixtures establish specified behavior and do not guarantee detection of every hidden market regime. Preprocessing remains fitted only on training partitions, following [scikit-learn's leakage guidance](https://scikit-learn.org/stable/common_pitfalls.html).

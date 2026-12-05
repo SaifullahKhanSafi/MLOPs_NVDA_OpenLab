@@ -262,8 +262,12 @@ class Agent:
         detected = bool(details and details["signals"])
         self.metrics.drift.set(detected)
         self.update(drift_detected=detected)
-        check = self.trace(event, "DRIFT_CHECK", "DETECTED" if detected else "CLEAR" if details and details["distribution_checked"] else "INSUFFICIENT_DATA" if details else "SKIPPED",
-                           details or {"reason": reason})
+        drift_outcome = "SKIPPED"
+        if details:
+            drift_outcome = "CLEAR" if details["distribution_checked"] else "INSUFFICIENT_DATA"
+        if detected:
+            drift_outcome = "DETECTED"
+        check = self.trace(event, "DRIFT_CHECK", drift_outcome, details or {"reason": reason})
         if details is not None:
             self.request_retrain(event, details["signals"], check)
         manifest = model.manifest if model and model.manifest["trained_through"] <= as_of else {}

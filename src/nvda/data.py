@@ -53,7 +53,7 @@ def validate(bars, as_of=None):
         if day <= previous:
             raise InvalidData("DUPLICATE_OR_UNORDERED_DATE")
         prices = [row[field] for field in FIELDS[1:5]]
-        if any(type(value) not in (int, float) or not math.isfinite(value) or value <= 0
+        if any(type(value) not in (int, float) or value <= 0 or value > 1.7976931348623157e308 or not math.isfinite(value)
                for value in prices):
             raise InvalidData("INVALID_PRICE")
         opening, high, low, close = prices

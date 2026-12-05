@@ -26,6 +26,7 @@ KS_ALPHA = 0.01
 PERFORMANCE_WINDOW = 30
 BRIER_INCREASE = 0.06
 BIAS_LIMIT = 0.23
+LABEL_RATE_CHANGE = 0.25
 BASELINE_MARGIN = 0.015
 INCUMBENT_MARGIN = 0.01
 
@@ -110,6 +111,7 @@ def fit_model(bars, store, incumbent=None, trigger=None, dvc_revision=None):
     checks["passed"] = bool(passes)
     candidate.fit(labeled[list(FEATURES)], labeled["label"])
     reference = table.tail(250)[[*FEATURES, "log_volume"]].to_dict(orient="list")
+    reference["label_rate"] = float(labeled["label"].tail(250).mean())
     artifact = pickle.dumps({"estimator": candidate, "reference": reference}, protocol=5)
     model_hash = sha256(artifact)
     snapshot = canonical(bars)
@@ -165,12 +167,14 @@ def load_model(root, manifest):
     if sha256(artifact) != manifest["model_sha256"]:
         raise ValueError("Serving artifact checksum mismatch")
     contents = pickle.loads(artifact)
-    if "log_volume" not in contents["reference"]:
+    if not {"log_volume", "label_rate"}.issubset(contents["reference"]):
         snapshot = root / manifest["dataset_path"]
         bars = json.loads(snapshot.read_bytes())
         if sha256(canonical(bars)) != manifest["data_sha256"]:
             raise ValueError("Reference snapshot checksum mismatch")
-        contents["reference"]["log_volume"] = feature_table(bars).tail(250)["log_volume"].to_list()
+        table = feature_table(bars)
+        contents["reference"]["log_volume"] = table.tail(250)["log_volume"].to_list()
+        contents["reference"]["label_rate"] = float(table["label"].dropna().tail(250).mean())
     return Model(manifest, **contents)
 
 
@@ -201,7 +205,8 @@ def drift(model, table, matured):
                "minimum_ks": KS_MIN, "p_threshold": KS_ALPHA / len(monitored),
                "distribution_checked": bool(model and len(recent) == DRIFT_WINDOW),
                "tests": {}, "signals": [], "matured_window": PERFORMANCE_WINDOW,
-               "brier_increase_threshold": BRIER_INCREASE, "bias_limit": BIAS_LIMIT}
+               "brier_increase_threshold": BRIER_INCREASE, "bias_limit": BIAS_LIMIT,
+               "label_rate_change_threshold": LABEL_RATE_CHANGE}
     if model and len(recent) == DRIFT_WINDOW:
         for feature in monitored:
             statistic, pvalue = ks_2samp(recent[feature], model.reference[feature], method="asymp")
@@ -217,6 +222,11 @@ def drift(model, table, matured):
         details["brier"] = float(brier_score_loss(truth, probability))
         details["reference_brier"] = model.manifest["validation_metrics"]["brier"]
         details["signed_bias"] = float(np.mean(probability - np.array(truth)))
+        if "label_rate" in model.reference:
+            details["reference_label_rate"] = model.reference["label_rate"]
+            details["observed_label_rate"] = float(np.mean(truth))
+            if abs(details["observed_label_rate"] - details["reference_label_rate"]) >= LABEL_RATE_CHANGE:
+                details["signals"].append("label_rate")
         if details["brier"] > details["reference_brier"] + BRIER_INCREASE:
             details["signals"].append("brier")
         if abs(details["signed_bias"]) > BIAS_LIMIT:

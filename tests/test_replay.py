@@ -274,3 +274,21 @@ def test_transient_training_failure_remains_retryable(dataset, monkeypatch):
         assert agent.model is original
     finally:
         agent.shutdown()
+
+
+def test_retraining_signal_episode_deduplication_and_recurrence(dataset):
+    replay = Replay(dataset)
+    agent = replay.agent()
+    try:
+        agent.history = dataset.bars[:300]
+        event = replay.session["event_id"]
+        agent.request_retrain(event, ["label_rate"], "first")
+        agent.request_retrain(event, ["label_rate"], "repeated")
+        assert len(agent.store.rows("retrain", agent.scope)) == 1
+        agent.request_retrain(event, ["label_rate", "volatility_10"], "additional")
+        assert len(agent.store.rows("retrain", agent.scope)) == 2
+        agent.request_retrain(event, [], "clear")
+        agent.request_retrain(event, ["label_rate"], "recurring")
+        assert len(agent.store.rows("retrain", agent.scope)) == 3
+    finally:
+        agent.shutdown()
